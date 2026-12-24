@@ -1,0 +1,78 @@
+name: Release
+
+# On a published GitHub release: build the signed APK from the tag, attach it
+# to the release, and tell the F-Droid repo to ingest it.
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Native Shell
+        uses: native-shell/setup-nsh@v1
+        with:
+          version: "0.11"
+          components: android
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - name: Set up JDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android packages
+        run: |
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager "platforms;android-36" "build-tools;35.0.1" "platform-tools" "ndk;27.2.12479018"
+
+      - name: Write release keystore
+        env:
+          ENOKI_KEYSTORE_B64: ${{ secrets.ENOKI_KEYSTORE }}
+        run: echo "$ENOKI_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/enoki.keystore"
+
+      - name: Build APK
+        env:
+          NSH_KEYSTORE_PASSWORD: ${{ secrets.ENOKI_KEYSTORE_PASSWORD }}
+        run: >
+          nsh package --target android --abi arm64-v8a
+          --keystore "$RUNNER_TEMP/enoki.keystore"
+          --key-alias enoki
+
+      - name: Rename APK
+        run: |
+          APK="$(ls .nsh/out/*.apk | head -1)"
+          cp "$APK" "enoki-${{ github.ref_name }}.apk"
+
+      - name: Attach APK to release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release upload "${{ github.ref_name }}" "enoki-${{ github.ref_name }}.apk"
+
+      - name: Trigger F-Droid repo
+        env:
+          GH_TOKEN: ${{ secrets.FDROID_DISPATCH_TOKEN }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::warning::FDROID_DISPATCH_TOKEN not set — skipping auto-ingest. Run 'Ingest APK' manually on fdroid-repo with the APK URL below."
+            echo "APK: https://github.com/anothertijuano/enoki/releases/download/${{ github.ref_name }}/enoki-${{ github.ref_name }}.apk"
+            exit 0
+          fi
+          URL="https://github.com/anothertijuano/enoki/releases/download/${{ github.ref_name }}/enoki-${{ github.ref_name }}.apk"
+          jq -n --arg u "$URL" '{event_type:"ingest-apk",client_payload:{apk_url:$u}}' \
+            | gh api --method POST /repos/anothertijuano/fdroid-repo/dispatches --input -
