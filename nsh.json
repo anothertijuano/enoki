@@ -1,0 +1,20 @@
+{
+  "name": "enoki scanner",
+  "id": "mx.davidandrade.enoki",
+  "version": "1.0.0",
+  "build": 1,
+  "icon": "assets/images/app_icon.png",
+  "theme": "theme.json",
+  "dependencies": {
+    "scanner-native": {
+      "path": "ext/scanner-native"
+    },
+    "nsh-extra": {
+      "version": "^0.11.0",
+      "features": [
+        "camera",
+        "share"
+      ]
+    }
+  }
+}

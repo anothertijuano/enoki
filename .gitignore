@@ -1,0 +1,34 @@
+# --- Native Shell ---
+# Build output: packaged apps, generated TypeScript declarations, bundles
+.nsh/
+
+# --- Rust (the ext/scanner-native nshm crate) ---
+# Compiled artifacts
+target/
+debug/
+# rustfmt backups
+**/*.rs.bk
+# Windows debug symbols
+*.pdb
+
+# --- macOS ---
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+
+# --- Editors and IDEs ---
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+*.code-workspace
+
+# --- Logs ---
+*.log
+
+# --- Environment ---
+.env
+.env.*
+.env.local
