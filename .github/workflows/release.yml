@@ -14,12 +14,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        # v6 handles SHA-256 repositories; v4 initializes SHA-1 and fails on them.
+        uses: actions/checkout@v6
+        with:
+          # Build from the tag that was released, not the default branch head.
+          ref: ${{ github.ref }}
 
       - name: Set up Native Shell
         uses: native-shell/setup-nsh@v1
         with:
-          version: "0.11"
+          # Exact version for reproducible builds (matches the local toolchain).
+          version: "0.11.0"
           components: android
 
       - name: Set up Rust
@@ -35,11 +40,15 @@ jobs:
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          # The action's default is `tools platform-tools`, but the `tools`
+          # package no longer exists in the SDK repository and aborts the step.
+          packages: platform-tools
 
       - name: Install Android packages
         run: |
           yes | sdkmanager --licenses > /dev/null || true
-          sdkmanager "platforms;android-36" "build-tools;35.0.1" "platform-tools" "ndk;27.2.12479018"
+          sdkmanager "platforms;android-36" "build-tools;35.0.0" "platform-tools" "ndk;27.2.12479018"
 
       - name: Write release keystore
         env:
@@ -49,10 +58,11 @@ jobs:
       - name: Build APK
         env:
           NSH_KEYSTORE_PASSWORD: ${{ secrets.ENOKI_KEYSTORE_PASSWORD }}
-        run: >
-          nsh package --target android --abi arm64-v8a
-          --keystore "$RUNNER_TEMP/enoki.keystore"
-          --key-alias enoki
+        run: |
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018"
+          nsh package --target android --abi arm64-v8a \
+            --keystore "$RUNNER_TEMP/enoki.keystore" \
+            --key-alias enoki
 
       - name: Rename APK
         run: |

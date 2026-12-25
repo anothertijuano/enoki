@@ -1,0 +1,35 @@
+name: CI
+
+# Fast feedback on every push and PR to main: type-check the app and cargo-check
+# and test the Rust crate. This proves the code can build, without paying for the
+# Android SDK/NDK and full APK packaging — that happens only on a release.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        # v6 handles SHA-256 repositories.
+        uses: actions/checkout@v6
+
+      - name: Set up Native Shell
+        uses: native-shell/setup-nsh@v1
+        with:
+          version: "0.11.0"
+          # No Android component: static checks run on the host.
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Type check and cargo check
+        run: nsh check
+
+      - name: Rust unit tests
+        working-directory: ext/scanner-native
+        run: cargo test
